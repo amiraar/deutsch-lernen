@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 import { ContinueCard } from "@/components/lesson/roadmap/ContinueCard";
 import { LessonSearch } from "@/components/lesson/roadmap/LessonSearch";
@@ -16,6 +16,9 @@ import { trpc } from "@/lib/trpcClient";
 export default function LessonListPage() {
 	const lessonsQuery = trpc.lesson.getLessons.useQuery();
 	const { toast, showToast, clearToast } = useToastMessage();
+	// MotionConfig's reducedMotion only skips transforms and size; opacity
+	// would still fade, so start in the final state instead.
+	const reduceMotion = useReducedMotion();
 
 	const roadmap = React.useMemo(
 		() => buildRoadmap((lessonsQuery.data ?? []) as RoadmapLesson[]),
@@ -67,7 +70,7 @@ export default function LessonListPage() {
 
 	return (
 		<motion.div
-			initial={{ opacity: 0, y: 8 }}
+			initial={reduceMotion ? false : { opacity: 0, y: 8 }}
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.3 }}
 			className="space-y-6"

@@ -1,5 +1,5 @@
 import { BookOpen, ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 
 import { Badge, EmptyState, ProgressBar } from "@/components/ui";
@@ -21,6 +21,8 @@ export function LevelSection({
 	const panelId = `level-${level.level}-panel`;
 	const panelRef = React.useRef<HTMLDivElement>(null);
 	useStaggerReveal(panelRef, open);
+	// MotionConfig's reducedMotion snaps height but still fades opacity.
+	const reduceMotion = useReducedMotion();
 
 	return (
 		<section className="rounded-2xl border border-border bg-card p-4 md:p-5">
@@ -66,7 +68,7 @@ export function LevelSection({
 							initial={{ height: 0, opacity: 0 }}
 							animate={{ height: "auto", opacity: 1 }}
 							exit={{ height: 0, opacity: 0 }}
-							transition={{ duration: 0.25, ease: "easeOut" }}
+							transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}
 							className="overflow-hidden"
 						>
 							<div className="pt-4">

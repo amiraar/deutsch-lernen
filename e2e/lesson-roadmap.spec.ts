@@ -149,18 +149,40 @@ async function rowOpacities(page: import("@playwright/test").Page, level: string
 		.evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
 }
 
+/** Opacity the learner sees: the element's own times every ancestor's. */
+function effectiveOpacity(el: Element): number {
+	let value = 1;
+	for (let node: Element | null = el; node; node = node.parentElement) {
+		value *= Number(getComputedStyle(node).opacity);
+	}
+	return value;
+}
+
 test("rows are fully visible at once with reduced motion", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const user = await createUser();
 	await loginAndWaitForDashboard(page, user.email);
 	await page.goto("/lesson");
 
-	await levelButton(page, "B1").click();
-	await expect(page.locator("#level-B1-panel [data-roadmap-row]").first()).toBeAttached();
+	const heading = page.getByRole("heading", { level: 1, name: "Pelajaran" });
+	await expect(heading).toBeAttached();
+	expect(await heading.evaluate(effectiveOpacity)).toBe(1);
 
-	const opacities = await rowOpacities(page, "B1");
+	await levelButton(page, "B1").click();
+	const rows = page.locator("#level-B1-panel [data-roadmap-row]");
+	await expect(rows.first()).toBeAttached();
+
+	const opacities = await rows.evaluateAll((els) =>
+		els.map((el) => {
+			let value = 1;
+			for (let node: Element | null = el; node; node = node.parentElement) {
+				value *= Number(getComputedStyle(node).opacity);
+			}
+			return value;
+		})
+	);
 	expect(opacities.length).toBeGreaterThan(0);
-	expect(opacities.every((o) => o === "1")).toBe(true);
+	expect(opacities.every((o) => o === 1)).toBe(true);
 });
 
 test("rows end fully visible with motion", async ({ page }) => {
