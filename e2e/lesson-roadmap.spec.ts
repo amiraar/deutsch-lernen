@@ -142,3 +142,42 @@ test("search opens with the input focused and Tab reaches the results", async ({
 	await page.keyboard.press("Tab");
 	await expect(result).toBeFocused();
 });
+
+async function rowOpacities(page: import("@playwright/test").Page, level: string) {
+	return page
+		.locator(`#level-${level}-panel [data-roadmap-row]`)
+		.evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+}
+
+test("rows are fully visible at once with reduced motion", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await levelButton(page, "B1").click();
+	await expect(page.locator("#level-B1-panel [data-roadmap-row]").first()).toBeAttached();
+
+	const opacities = await rowOpacities(page, "B1");
+	expect(opacities.length).toBeGreaterThan(0);
+	expect(opacities.every((o) => o === "1")).toBe(true);
+});
+
+test("rows end fully visible with motion", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await levelButton(page, "B1").click();
+	await expect(page.locator("#level-B1-panel [data-roadmap-row]").first()).toBeAttached();
+
+	await expect
+		.poll(
+			async () => {
+				const opacities = await rowOpacities(page, "B1");
+				return opacities.length > 0 && opacities.every((o) => o === "1");
+			},
+			{ timeout: 2000 }
+		)
+		.toBe(true);
+});

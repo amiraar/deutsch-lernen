@@ -1,11 +1,13 @@
 import { BookOpen, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import * as React from "react";
 
 import { Badge, EmptyState, ProgressBar } from "@/components/ui";
 import type { RoadmapLevel } from "@/lib/roadmap";
 import { cn } from "@/lib/utils";
 
 import { LessonRow } from "./LessonRow";
+import { useStaggerReveal } from "./useStaggerReveal";
 
 export function LevelSection({
 	level,
@@ -17,6 +19,8 @@ export function LevelSection({
 	onToggle: () => void;
 }) {
 	const panelId = `level-${level.level}-panel`;
+	const panelRef = React.useRef<HTMLDivElement>(null);
+	useStaggerReveal(panelRef, open);
 
 	return (
 		<section className="rounded-2xl border border-border bg-card p-4 md:p-5">
@@ -58,6 +62,7 @@ export function LevelSection({
 					{open ? (
 						<motion.div
 							key="panel"
+							ref={panelRef}
 							initial={{ height: 0, opacity: 0 }}
 							animate={{ height: "auto", opacity: 1 }}
 							exit={{ height: 0, opacity: 0 }}
