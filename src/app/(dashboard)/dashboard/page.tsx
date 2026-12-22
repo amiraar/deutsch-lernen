@@ -3,19 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { Flame, Trophy, BookOpen, Layers, ArrowRight, Clock } from "lucide-react";
-import {
-	Bar,
-	BarChart,
-	Cell,
-	ResponsiveContainer,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
+import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
 
 import { signOut } from "next-auth/react";
 
 import { Badge, Button, Card, EmptyState, ProgressBar, Toast } from "@/components/ui";
+import {
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+	type ChartConfig,
+} from "@/components/ui/chart";
 import { useToastMessage } from "@/hooks/useToastMessage";
 import { trpc } from "@/lib/trpcClient";
 import { DAILY_LESSON_GOAL, XP_THRESHOLDS, LEVEL_LABELS } from "@/constants";
@@ -27,6 +25,10 @@ type RouterOutputs = inferRouterOutputs<AppRouter>;
 type RecentLesson = RouterOutputs["progress"]["getRecentActivity"]["lessons"][number];
 
 const LEVEL_ORDER: Level[] = ["A1", "A2", "B1", "B2"];
+
+const chartConfig = {
+	count: { label: "Aktivitas", color: "var(--color-primary)" },
+} satisfies ChartConfig;
 
 function getXpProgressToNextLevel(xp: number, level: Level): number {
 	const levelIndex = LEVEL_ORDER.indexOf(level);
@@ -317,27 +319,16 @@ export default function DashboardPage() {
 						{activityQuery.isLoading ? (
 							<div className="h-32 animate-pulse rounded bg-muted" />
 						) : (
-							<ResponsiveContainer width="100%" height={120}>
+							<ChartContainer config={chartConfig} className="h-[120px] w-full">
 								<BarChart data={weeklyActivity} barSize={24}>
 									<XAxis
 										dataKey="day"
-										tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+										tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
 										axisLine={false}
 										tickLine={false}
 									/>
 									<YAxis hide allowDecimals={false} />
-									<Tooltip
-										cursor={{ fill: "transparent" }}
-										contentStyle={{
-											fontSize: 12,
-											borderRadius: 8,
-											border: "1px solid var(--border)",
-										}}
-										formatter={(value) => [
-											`${value as number} pelajaran`,
-											"Selesai",
-										]}
-									/>
+									<ChartTooltip content={<ChartTooltipContent />} />
 									<Bar dataKey="count" radius={[4, 4, 0, 0]}>
 										{weeklyActivity.map((entry) => (
 											<Cell
@@ -351,7 +342,7 @@ export default function DashboardPage() {
 										))}
 									</Bar>
 								</BarChart>
-							</ResponsiveContainer>
+							</ChartContainer>
 						)}
 					</Card>
 				</div>
