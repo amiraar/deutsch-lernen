@@ -4,6 +4,7 @@ import * as React from "react";
 import { motion } from "motion/react";
 
 import { ContinueCard } from "@/components/lesson/roadmap/ContinueCard";
+import { LessonSearch } from "@/components/lesson/roadmap/LessonSearch";
 import { LevelSection } from "@/components/lesson/roadmap/LevelSection";
 import { ProgressPanel } from "@/components/lesson/roadmap/ProgressPanel";
 import { StatusLegend } from "@/components/lesson/roadmap/StatusLegend";
@@ -24,6 +25,8 @@ export default function LessonListPage() {
 	// null until the learner toggles a level: until then only the level holding
 	// the next lesson is open (none when everything is complete).
 	const [toggled, setToggled] = React.useState<Set<Level> | null>(null);
+	const allRows = React.useMemo(() => roadmap.levels.flatMap((level) => level.rows), [roadmap]);
+
 	const openLevels = React.useMemo(
 		() => toggled ?? new Set<Level>(roadmap.next ? [roadmap.next.level] : []),
 		[toggled, roadmap.next]
@@ -82,6 +85,7 @@ export default function LessonListPage() {
 				percent={roadmap.percent}
 			/>
 			<ContinueCard next={roadmap.next} />
+			<LessonSearch rows={allRows} />
 			<StatusLegend />
 
 			<div className="space-y-4">

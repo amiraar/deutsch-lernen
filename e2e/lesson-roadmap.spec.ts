@@ -76,3 +76,69 @@ test("all complete shows the finished state with every level closed", async ({ p
 		await expect(levelButton(page, level)).toHaveAttribute("aria-expanded", "false");
 	}
 });
+
+async function firstB2Lesson(): Promise<{ id: string; title: string }> {
+	const [lesson] = await query<{ id: string; title: string }>(
+		`SELECT id, title FROM "Lesson" WHERE level = 'B2' ORDER BY "order" ASC LIMIT 1`
+	);
+	return lesson;
+}
+
+test("search button opens a dialog that finds a lesson", async ({ page }) => {
+	const user = await createUser();
+	const b2 = await firstB2Lesson();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await page.getByRole("button", { name: /Cari materi/ }).click();
+	const dialog = page.getByRole("dialog", { name: "Cari materi" });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole("textbox").fill(b2.title);
+	await expect(dialog.locator(`a[href="/lesson/${b2.id}"]`)).toBeVisible();
+});
+
+test("ControlOrMeta+K toggles search without opening twice", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+	await expect(page.getByRole("button", { name: /Cari materi/ })).toBeVisible();
+
+	const dialogs = page.getByRole("dialog");
+	await page.keyboard.press("ControlOrMeta+K");
+	await expect(dialogs).toHaveCount(1);
+
+	await dialogs.getByRole("textbox").click();
+	await page.keyboard.press("ControlOrMeta+K");
+	await expect(dialogs).toHaveCount(0);
+
+	await page.keyboard.press("ControlOrMeta+K");
+	await expect(dialogs).toHaveCount(1);
+	await page.keyboard.press("Escape");
+	await expect(dialogs).toHaveCount(0);
+});
+
+test("search shows an empty message for no match", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await page.getByRole("button", { name: /Cari materi/ }).click();
+	await page.getByRole("dialog").getByRole("textbox").fill("zzzz-tidak-ada");
+	await expect(page.getByRole("dialog").getByText("Pelajaran tidak ditemukan")).toBeVisible();
+});
+
+test("search opens with the input focused and Tab reaches the results", async ({ page }) => {
+	const user = await createUser();
+	const b2 = await firstB2Lesson();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await page.getByRole("button", { name: /Cari materi/ }).click();
+	const input = page.getByRole("dialog").getByRole("textbox");
+	await expect(input).toBeFocused();
+	await input.fill(b2.title);
+	const result = page.getByRole("dialog").locator(`a[href="/lesson/${b2.id}"]`);
+	await expect(result).toBeVisible();
+	await page.keyboard.press("Tab");
+	await expect(result).toBeFocused();
+});

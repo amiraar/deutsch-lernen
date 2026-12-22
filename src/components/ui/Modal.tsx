@@ -30,17 +30,20 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
 			return;
 		}
 
-		const focusable = getFocusableElements(dialogRef.current);
-		const first = focusable[0];
-		const last = focusable[focusable.length - 1];
-
-		first?.focus();
+		const dialog = dialogRef.current;
+		getFocusableElements(dialog)[0]?.focus();
 
 		function handleKeyDown(event: KeyboardEvent) {
 			if (event.key === "Escape") {
 				event.preventDefault();
 				onClose();
 			}
+
+			// Read the focusable elements on each Tab: content such as search
+			// results can appear after the dialog opens.
+			const focusable = getFocusableElements(dialog);
+			const first = focusable[0];
+			const last = focusable[focusable.length - 1];
 
 			if (event.key === "Tab" && focusable.length > 0) {
 				if (event.shiftKey && document.activeElement === first) {
