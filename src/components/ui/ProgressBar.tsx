@@ -1,4 +1,7 @@
+"use client";
+
 import * as React from "react";
+import { motion } from "motion/react";
 
 import { cn } from "@/lib/utils";
 
@@ -34,9 +37,11 @@ export function ProgressBar({
 				</div>
 			) : null}
 			<div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-				<div
-					className="h-full rounded-full bg-gradient-to-r from-primary to-primary-strong transition-all duration-500"
-					style={{ width: `${clampedValue}%` }}
+				<motion.div
+					className="h-full rounded-full bg-gradient-to-r from-primary to-primary-strong"
+					initial={{ width: 0 }}
+					animate={{ width: `${clampedValue}%` }}
+					transition={{ duration: 0.6, ease: "easeOut" }}
 					role="progressbar"
 					aria-label={label ?? ariaLabel ?? "Progres"}
 					aria-valuenow={clampedValue}
