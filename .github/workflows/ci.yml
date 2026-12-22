@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   checks:
+    name: Tests and dependency audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -87,6 +88,7 @@ jobs:
           retention-days: 7
 
   secret-scan:
+    name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
