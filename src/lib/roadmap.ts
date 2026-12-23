@@ -88,11 +88,32 @@ export function buildRoadmap(lessons: RoadmapLesson[]): Roadmap {
 	};
 }
 
-/** Case-insensitive substring match on titles; the query is never a regex. */
+/** What the continue card shows: the next lesson, "all done", or "no lessons yet". */
+export function continueState(roadmap: Pick<Roadmap, "next" | "total">): "next" | "done" | "empty" {
+	if (roadmap.next) return "next";
+	return roadmap.total === 0 ? "empty" : "done";
+}
+
+/**
+ * Folds German spelling so "Begrüßung", "begrussung" and "begruessung" compare
+ * equal: lower case, ß → ss, umlauts → base letter, then ae/oe/ue → a/o/u.
+ * Titles and queries go through the same fold, so words that really contain
+ * "ue" (Feuer) still match their own spelling.
+ */
+function foldGerman(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/ß/g, "ss")
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/([aou])e/g, "$1");
+}
+
+/** Case- and umlaut-insensitive substring match on titles; the query is never a regex. */
 export function searchLessons(rows: RoadmapRow[], query: string): RoadmapRow[] {
-	const needle = query.trim().toLowerCase();
+	const needle = foldGerman(query.trim());
 	if (!needle) {
 		return [];
 	}
-	return rows.filter((row) => row.title.toLowerCase().includes(needle));
+	return rows.filter((row) => foldGerman(row.title).includes(needle));
 }

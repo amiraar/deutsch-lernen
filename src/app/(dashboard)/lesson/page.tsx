@@ -87,7 +87,7 @@ export default function LessonListPage() {
 				total={roadmap.total}
 				percent={roadmap.percent}
 			/>
-			<ContinueCard next={roadmap.next} />
+			<ContinueCard next={roadmap.next} total={roadmap.total} />
 			<LessonSearch rows={allRows} />
 			<StatusLegend />
 

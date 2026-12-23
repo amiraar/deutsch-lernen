@@ -143,6 +143,55 @@ test("search opens with the input focused and Tab reaches the results", async ({
 	await expect(result).toBeFocused();
 });
 
+// Shift/Alt+K are other shortcuts, and a held key repeats keydown: neither toggles search.
+// Each check ends with a real Ctrl/Cmd+K that must open the dialog; if the ignored
+// key had opened it, that press would close it instead.
+test("Ctrl/Cmd+K ignores Shift or Alt combos and held-key repeats", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+	await expect(page.getByRole("button", { name: /Cari materi/ })).toBeVisible();
+	const dialogs = page.getByRole("dialog");
+
+	for (const combo of ["ControlOrMeta+Shift+K", "ControlOrMeta+Alt+K"]) {
+		await page.keyboard.press(combo);
+		await page.keyboard.press("ControlOrMeta+K");
+		await expect(dialogs, combo).toHaveCount(1);
+		await page.keyboard.press("Escape");
+		await expect(dialogs).toHaveCount(0);
+	}
+
+	await page.evaluate(() =>
+		window.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "k", ctrlKey: true, metaKey: true, repeat: true })
+		)
+	);
+	await page.keyboard.press("ControlOrMeta+K");
+	await expect(dialogs, "repeat").toHaveCount(1);
+});
+
+test("arrow keys move between search results and back to the input", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+	await page.goto("/lesson");
+
+	await page.getByRole("button", { name: /Cari materi/ }).click();
+	const dialog = page.getByRole("dialog");
+	const input = dialog.getByRole("textbox");
+	await input.fill("e");
+	const results = dialog.getByRole("link");
+	await expect(results.nth(1)).toBeVisible();
+
+	await page.keyboard.press("ArrowDown");
+	await expect(results.nth(0)).toBeFocused();
+	await page.keyboard.press("ArrowDown");
+	await expect(results.nth(1)).toBeFocused();
+	await page.keyboard.press("ArrowUp");
+	await expect(results.nth(0)).toBeFocused();
+	await page.keyboard.press("ArrowUp");
+	await expect(input).toBeFocused();
+});
+
 async function rowOpacities(page: import("@playwright/test").Page, level: string) {
 	return page
 		.locator(`#level-${level}-panel [data-roadmap-row]`)

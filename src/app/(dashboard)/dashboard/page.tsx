@@ -26,8 +26,15 @@ type RecentLesson = RouterOutputs["progress"]["getRecentActivity"]["lessons"][nu
 
 const LEVEL_ORDER: Level[] = ["A1", "A2", "B1", "B2"];
 
+/** Today's bar stands out in the accent colour; earlier days are a faint primary. */
+function barFill(isToday: boolean): string {
+	return isToday
+		? "var(--color-accent)"
+		: "color-mix(in srgb, var(--color-primary) 30%, transparent)";
+}
+
 const chartConfig = {
-	count: { label: "Aktivitas", color: "var(--color-primary)" },
+	count: { label: "Selesai", color: "var(--color-primary)" },
 } satisfies ChartConfig;
 
 function getXpProgressToNextLevel(xp: number, level: Level): number {
@@ -328,16 +335,32 @@ export default function DashboardPage() {
 										tickLine={false}
 									/>
 									<YAxis hide allowDecimals={false} />
-									<ChartTooltip content={<ChartTooltipContent />} />
+									<ChartTooltip
+										cursor={false}
+										content={
+											<ChartTooltipContent
+												formatter={(value, _name, item) => (
+													<div className="flex w-full items-center gap-2">
+														<div
+															className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+															style={{ background: barFill(item.payload?.isToday === true) }}
+														/>
+														<div className="flex flex-1 items-center justify-between gap-2 leading-none">
+															<span className="text-muted-foreground">Selesai</span>
+															<span className="font-mono font-medium text-foreground tabular-nums">
+																{`${value} pelajaran`}
+															</span>
+														</div>
+													</div>
+												)}
+											/>
+										}
+									/>
 									<Bar dataKey="count" radius={[4, 4, 0, 0]}>
 										{weeklyActivity.map((entry) => (
 											<Cell
 												key={entry.day}
-												fill={
-													entry.isToday
-														? "var(--color-accent)"
-														: "color-mix(in srgb, var(--color-primary) 30%, transparent)"
-												}
+												fill={barFill(entry.isToday)}
 											/>
 										))}
 									</Bar>
