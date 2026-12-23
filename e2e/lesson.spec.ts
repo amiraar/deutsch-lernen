@@ -203,3 +203,38 @@ test("completing several lessons at once keeps every XP award", async ({ page })
 	const [row] = await query<{ xp: number }>('SELECT xp FROM "User" WHERE id = $1', [user.id]);
 	expect(row.xp).toBe(totalAwarded);
 });
+
+test("submitting the same lesson twice at once succeeds and pays XP once", async ({ page }) => {
+	const user = await createUser();
+	const lesson = await firstLesson();
+	await loginAndWaitForDashboard(page, user.email);
+
+	const data = {
+		lessonId: lesson.id,
+		answers: lesson.exercises.map((exercise) => ({
+			exerciseId: exercise.id,
+			answer: exercise.correctAnswer,
+		})),
+	};
+
+	// A double tap: both requests reach the server before either finishes.
+	const responses = await Promise.all([
+		page.request.post("/api/trpc/lesson.completeLesson", { data }),
+		page.request.post("/api/trpc/lesson.completeLesson", { data }),
+	]);
+	expect(responses.map((response) => response.status())).toEqual([200, 200]);
+
+	const results = await Promise.all(
+		responses.map(async (response) => (await response.json()).result.data)
+	);
+	const fullXp = lesson.exercises.length * 10;
+	expect(results.map((result) => result.xpAwarded).sort((a, b) => a - b)).toEqual([0, fullXp]);
+
+	const [row] = await query<{ xp: number }>('SELECT xp FROM "User" WHERE id = $1', [user.id]);
+	expect(row.xp).toBe(fullXp);
+	const [completions] = await query<{ count: string }>(
+		'SELECT COUNT(*)::text AS count FROM "LessonCompletion" WHERE "userId" = $1',
+		[user.id]
+	);
+	expect(completions.count).toBe("1");
+});

@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 
-import { LevelEnum } from "@/generated/prisma/client";
+import { LevelEnum, Prisma } from "@/generated/prisma/client";
 import {
 	getCachedLesson,
 	getCachedLessonMeta,
@@ -169,7 +169,7 @@ export const lessonRouter = router({
 				const score = scoreFromAnswers(correctCount, lesson.exercises.length);
 				const earnableXp = correctCount * XP_PER_CORRECT_ANSWER;
 
-				const result = await ctx.prisma.$transaction(async (tx) => {
+				const runCompletion = () => ctx.prisma.$transaction(async (tx) => {
 					const user = await tx.user.findUnique({
 						where: { id: ctx.userId },
 						select: { streakDays: true, lastStudiedAt: true },
@@ -265,6 +265,23 @@ export const lessonRouter = router({
 						alreadyCompleted: existing !== null,
 					};
 				});
+
+				let result: Awaited<ReturnType<typeof runCompletion>>;
+				try {
+					result = await runCompletion();
+				} catch (error) {
+					// A double submit can race past the "existing" check and hit the
+					// one-completion-per-lesson rule. The other request has committed
+					// by then, so a second run takes the replay path: no extra XP.
+					if (
+						error instanceof Prisma.PrismaClientKnownRequestError &&
+						error.code === "P2002"
+					) {
+						result = await runCompletion();
+					} else {
+						throw error;
+					}
+				}
 
 				await invalidateUserStats(ctx.userId);
 				// Invalidate lesson list caches so isCompleted updates immediately
