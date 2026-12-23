@@ -94,26 +94,33 @@ export function continueState(roadmap: Pick<Roadmap, "next" | "total">): "next" 
 	return roadmap.total === 0 ? "empty" : "done";
 }
 
-/**
- * Folds German spelling so "Begrüßung", "begrussung" and "begruessung" compare
- * equal: lower case, ß → ss, umlauts → base letter, then ae/oe/ue → a/o/u.
- * Titles and queries go through the same fold, so words that really contain
- * "ue" (Feuer) still match their own spelling.
- */
-function foldGerman(text: string): string {
+/** Lower case, ß → ss, umlauts → base letter: "Begrüßung" → "begrussung". */
+function plainGerman(text: string): string {
 	return text
 		.toLowerCase()
 		.replace(/ß/g, "ss")
 		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/([aou])e/g, "$1");
+		.replace(/[\u0300-\u036f]/g, "");
 }
 
-/** Case- and umlaut-insensitive substring match on titles; the query is never a regex. */
+/** plainGerman plus ae/oe/ue → a/o/u, so "begruessung" also becomes "begrussung". */
+function foldGerman(text: string): string {
+	return plainGerman(text).replace(/([aou])e/g, "$1");
+}
+
+/**
+ * Case- and umlaut-insensitive substring match on titles; the query is never a
+ * regex. A title matches on the plain form (every match that worked before) or
+ * on the folded form (ue/oe/ae typed for ü/ö/ä).
+ */
 export function searchLessons(rows: RoadmapRow[], query: string): RoadmapRow[] {
-	const needle = foldGerman(query.trim());
-	if (!needle) {
+	const trimmed = query.trim();
+	if (!trimmed) {
 		return [];
 	}
-	return rows.filter((row) => foldGerman(row.title).includes(needle));
+	const plain = plainGerman(trimmed);
+	const folded = foldGerman(trimmed);
+	return rows.filter(
+		(row) => plainGerman(row.title).includes(plain) || foldGerman(row.title).includes(folded)
+	);
 }

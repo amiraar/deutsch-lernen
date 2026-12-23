@@ -139,6 +139,11 @@ describe("searchLessons", () => {
 			expect(titles("feuer")).toEqual(["Feuer und Wasser"]);
 			expect(titles("feu")).toEqual(["Feuer und Wasser"]);
 		});
+
+		// Folding "ue" must not hide plain matches that used to work.
+		it("still finds text that starts inside a folded pair", () => {
+			expect(titles("er und")).toEqual(["Feuer und Wasser"]);
+		});
 	});
 });
 
