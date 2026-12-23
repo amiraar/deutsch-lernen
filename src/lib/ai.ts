@@ -38,6 +38,23 @@ function setActiveProvider(provider: ProviderName | null) {
 	activeProvider = provider;
 }
 
+// A provider that just rate-limited us is skipped for a while instead of
+// being tried first on every request. Per server instance, like activeProvider.
+const RATE_LIMIT_COOLDOWN_MS = 60_000;
+const cooldownUntil = new Map<ProviderName, number>();
+
+function markRateLimited(provider: ProviderName) {
+	cooldownUntil.set(provider, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+}
+
+/** Configured order minus providers in cooldown; all of them if every one is. */
+function getAvailableProviders(): ProviderName[] {
+	const order = getProviderOrder();
+	const now = Date.now();
+	const available = order.filter((name) => (cooldownUntil.get(name) ?? 0) <= now);
+	return available.length > 0 ? available : order;
+}
+
 function buildTutorSystemPrompt(userLevel: string): string {
 	return (
 		"You are a German language tutor. The student speaks Indonesian. " +
@@ -98,7 +115,7 @@ async function runStructuredWithRetry(
 
 /**
  * Calls AI providers in priority order. Falls back automatically on rate limit.
- * Never call provider files directly — always use this.
+ * Never call provider files directly â€” always use this.
  */
 export async function generateTutorResponse(
 	messages: Message[],
@@ -106,7 +123,7 @@ export async function generateTutorResponse(
 ): Promise<string> {
 	const systemPrompt = buildTutorSystemPrompt(userLevel);
 
-	for (const providerName of getProviderOrder()) {
+	for (const providerName of getAvailableProviders()) {
 		const provider = providerMap[providerName];
 
 		try {
@@ -119,6 +136,7 @@ export async function generateTutorResponse(
 		} catch (error) {
 			if (error instanceof AIRateLimitError) {
 				console.warn(`AI rate limit hit on ${providerName}`);
+				markRateLimited(providerName);
 				setActiveProvider(null);
 				continue;
 			}
@@ -141,7 +159,7 @@ export async function evaluateWriting(
 	const prompt = buildWritingPrompt(german, expectedMeaning, level);
 	const schema = buildWritingSchema();
 
-	for (const providerName of getProviderOrder()) {
+	for (const providerName of getAvailableProviders()) {
 		const provider = providerMap[providerName];
 
 		try {
@@ -151,6 +169,7 @@ export async function evaluateWriting(
 		} catch (error) {
 			if (error instanceof AIRateLimitError) {
 				console.warn(`AI rate limit hit on ${providerName}`);
+				markRateLimited(providerName);
 				setActiveProvider(null);
 				continue;
 			}
