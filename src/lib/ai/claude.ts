@@ -18,8 +18,16 @@ function getClient(): Anthropic {
 
 	return client;
 }
-const MODEL = "claude-3-haiku-20240307";
-const MAX_TOKENS = 1024;
+// claude-3-haiku-20240307 was retired on 2026-04-20.
+const MODEL = "claude-haiku-5-5";
+// Haiku 5.5 thinks by default and thinking counts toward max_tokens, so leave
+// room for it on top of the reply.
+const MAX_TOKENS = 4096;
+
+function refusalMessage(response: Anthropic.Message): string {
+	const category = response.stop_details?.category;
+	return `Claude declined the request${category ? ` (${category})` : ""}`;
+}
 
 function normalizeMessages(messages: Message[], systemPrompt: string) {
 	const systemParts = [systemPrompt].filter((part) => part.trim().length > 0);
@@ -73,9 +81,15 @@ export async function generateChatResponse(
 		const response = await getClient().messages.create({
 			model: MODEL,
 			max_tokens: MAX_TOKENS,
+			// Tutor chat is a short, high-volume route: think less, answer sooner.
+			output_config: { effort: "low" },
 			system: normalized.system,
 			messages: normalized.messages,
 		});
+
+		if (response.stop_reason === "refusal") {
+			throw new Error(refusalMessage(response));
+		}
 
 		const textBlock = response.content.find(
 			(block) => block.type === "text"
@@ -121,6 +135,15 @@ export async function generateStructuredOutput<T>(
 			],
 			tool_choice: { type: "tool", name: toolName },
 		});
+
+		// Parse errors let the router retry or move to the next provider.
+		if (response.stop_reason === "refusal") {
+			throw new AIResponseParseError(refusalMessage(response));
+		}
+
+		if (response.stop_reason === "max_tokens") {
+			throw new AIResponseParseError("Claude JSON tool output cut off at max_tokens");
+		}
 
 		const toolBlock = response.content.find(
 			(block) => block.type === "tool_use" && block.name === toolName
