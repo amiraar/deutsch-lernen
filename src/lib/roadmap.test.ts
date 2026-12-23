@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRoadmap, searchLessons, type Level, type RoadmapLesson } from "@/lib/roadmap";
+import {
+	buildRoadmap,
+	continueState,
+	searchLessons,
+	type Level,
+	type RoadmapLesson,
+} from "@/lib/roadmap";
 
 function l(
 	id: string,
@@ -105,5 +111,53 @@ describe("searchLessons", () => {
 
 	it("returns nothing for an empty query", () => {
 		expect(searchLessons(rows, "   ")).toEqual([]);
+	});
+
+	// Learners without a German keyboard type ü/ö/ä as u/o/a or ue/oe/ae, and ß as ss.
+	describe("without umlauts or ß", () => {
+		const german = buildRoadmap([
+			l("greet", "A1", 1, false, "Begrüßung"),
+			l("girl", "A1", 2, false, "Das Mädchen"),
+			l("roll", "A1", 3, false, "Brötchen kaufen"),
+			l("fire", "A1", 4, false, "Feuer und Wasser"),
+		]).levels.flatMap((level) => level.rows);
+		const titles = (query: string) => searchLessons(german, query).map((r) => r.title);
+
+		it("matches u/o/a and ss", () => {
+			expect(titles("begrussung")).toEqual(["Begrüßung"]);
+			expect(titles("madchen")).toEqual(["Das Mädchen"]);
+			expect(titles("brotchen")).toEqual(["Brötchen kaufen"]);
+		});
+
+		it("matches ue/oe/ae", () => {
+			expect(titles("begruessung")).toEqual(["Begrüßung"]);
+			expect(titles("maedchen")).toEqual(["Das Mädchen"]);
+			expect(titles("broetchen")).toEqual(["Brötchen kaufen"]);
+		});
+
+		it("still finds titles that really contain ue", () => {
+			expect(titles("feuer")).toEqual(["Feuer und Wasser"]);
+			expect(titles("feu")).toEqual(["Feuer und Wasser"]);
+		});
+
+		// Folding "ue" must not hide plain matches that used to work.
+		it("still finds text that starts inside a folded pair", () => {
+			expect(titles("er und")).toEqual(["Feuer und Wasser"]);
+		});
+	});
+});
+
+describe("continueState", () => {
+	// With no lessons at all, "all lessons done" would be false.
+	it("is empty when there are no lessons", () => {
+		expect(continueState(buildRoadmap([]))).toBe("empty");
+	});
+
+	it("is done when every lesson is completed", () => {
+		expect(continueState(buildRoadmap([l("a", "A1", 1, true), l("b", "A1", 2, true)]))).toBe("done");
+	});
+
+	it("is next while a lesson is left", () => {
+		expect(continueState(buildRoadmap([l("a", "A1", 1, true), l("b", "A1", 2)]))).toBe("next");
 	});
 });

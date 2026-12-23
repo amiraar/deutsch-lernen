@@ -1,10 +1,21 @@
 import Link from "next/link";
-import { ArrowRight, PartyPopper } from "lucide-react";
+import { ArrowRight, BookOpen, PartyPopper } from "lucide-react";
 
 import { Badge, Card } from "@/components/ui";
-import type { RoadmapLesson } from "@/lib/roadmap";
+import { continueState, type RoadmapLesson } from "@/lib/roadmap";
 
-export function ContinueCard({ next }: { next: RoadmapLesson | null }) {
+export function ContinueCard({ next, total }: { next: RoadmapLesson | null; total: number }) {
+	const state = continueState({ next, total });
+
+	if (state === "empty") {
+		return (
+			<Card variant="colored" className="flex items-center gap-3">
+				<BookOpen size={20} aria-hidden="true" className="text-muted-foreground" />
+				<p className="text-sm font-semibold text-foreground">Belum ada pelajaran</p>
+			</Card>
+		);
+	}
+
 	if (!next) {
 		return (
 			<Card variant="colored" className="flex items-center gap-3">

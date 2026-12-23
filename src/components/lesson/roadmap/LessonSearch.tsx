@@ -20,6 +20,7 @@ export function LessonSearch({ rows }: { rows: RoadmapRow[] }) {
 		() => "Ctrl K"
 	);
 	const inputRef = React.useRef<HTMLInputElement | null>(null);
+	const listRef = React.useRef<HTMLUListElement | null>(null);
 
 	// Stable, so Modal's focus effect does not re-run (and steal focus) on every keystroke.
 	const close = React.useCallback(() => {
@@ -34,7 +35,14 @@ export function LessonSearch({ rows }: { rows: RoadmapRow[] }) {
 
 	React.useEffect(() => {
 		function handleKeyDown(event: KeyboardEvent) {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+			// Shift/Alt+K belong to other shortcuts; a held key repeats keydown.
+			const isShortcut =
+				(event.metaKey || event.ctrlKey) &&
+				!event.shiftKey &&
+				!event.altKey &&
+				!event.repeat &&
+				event.key.toLowerCase() === "k";
+			if (isShortcut) {
 				event.preventDefault();
 				if (openRef.current) {
 					close();
@@ -55,6 +63,23 @@ export function LessonSearch({ rows }: { rows: RoadmapRow[] }) {
 		}
 	}, [open]);
 
+	// ArrowDown/ArrowUp walk from the input through the results; ArrowUp on the
+	// first result returns to the input. Tab keeps working as before.
+	function handleArrowKeys(event: React.KeyboardEvent<HTMLDivElement>) {
+		if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+		const links = Array.from(listRef.current?.querySelectorAll("a") ?? []);
+		if (links.length === 0) return;
+		const current = links.indexOf(document.activeElement as HTMLAnchorElement);
+		event.preventDefault();
+		if (event.key === "ArrowDown") {
+			links[Math.min(current + 1, links.length - 1)]?.focus();
+		} else if (current <= 0) {
+			inputRef.current?.focus();
+		} else {
+			links[current - 1]?.focus();
+		}
+	}
+
 	const results = searchLessons(rows, query);
 	const hasQuery = query.trim().length > 0;
 
@@ -73,37 +98,39 @@ export function LessonSearch({ rows }: { rows: RoadmapRow[] }) {
 			</button>
 
 			<Modal isOpen={open} onClose={close} title="Cari materi">
-				<Input
-					ref={inputRef}
-					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-					placeholder="Cari pelajaran..."
-					aria-label="Cari pelajaran"
-				/>
-				{hasQuery && results.length === 0 ? (
-					<p className="mt-4 text-sm text-muted-foreground">Pelajaran tidak ditemukan</p>
-				) : null}
-				{results.length > 0 ? (
-					<ul className="mt-4 max-h-80 space-y-1 overflow-y-auto">
-						{results.map((row) => (
-							<li key={row.id}>
-								<Link
-									href={`/lesson/${row.id}`}
-									onClick={close}
-									className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-								>
-									<span className="flex min-w-0 items-center gap-2">
-										<Badge variant={row.level}>{row.level}</Badge>
-										<span className="truncate text-sm font-medium text-foreground">
-											{row.title}
+				<div onKeyDown={handleArrowKeys}>
+					<Input
+						ref={inputRef}
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						placeholder="Cari pelajaran..."
+						aria-label="Cari pelajaran"
+					/>
+					{hasQuery && results.length === 0 ? (
+						<p className="mt-4 text-sm text-muted-foreground">Pelajaran tidak ditemukan</p>
+					) : null}
+					{results.length > 0 ? (
+						<ul ref={listRef} className="mt-4 max-h-80 space-y-1 overflow-y-auto">
+							{results.map((row) => (
+								<li key={row.id}>
+									<Link
+										href={`/lesson/${row.id}`}
+										onClick={close}
+										className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									>
+										<span className="flex min-w-0 items-center gap-2">
+											<Badge variant={row.level}>{row.level}</Badge>
+											<span className="truncate text-sm font-medium text-foreground">
+												{row.title}
+											</span>
 										</span>
-									</span>
-									<StatusBadge status={row.status} className="shrink-0" />
-								</Link>
-							</li>
-						))}
-					</ul>
-				) : null}
+										<StatusBadge status={row.status} className="shrink-0" />
+									</Link>
+								</li>
+							))}
+						</ul>
+					) : null}
+				</div>
 			</Modal>
 		</>
 	);
