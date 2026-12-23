@@ -10,7 +10,7 @@ import { ProgressPanel } from "@/components/lesson/roadmap/ProgressPanel";
 import { StatusLegend } from "@/components/lesson/roadmap/StatusLegend";
 import { Card, PageSkeleton, Toast } from "@/components/ui";
 import { useToastMessage } from "@/hooks/useToastMessage";
-import { buildRoadmap, type Level, type RoadmapLesson } from "@/lib/roadmap";
+import { buildRoadmap, type Level } from "@/lib/roadmap";
 import { trpc } from "@/lib/trpcClient";
 
 export default function LessonListPage() {
@@ -21,7 +21,7 @@ export default function LessonListPage() {
 	const reduceMotion = useReducedMotion();
 
 	const roadmap = React.useMemo(
-		() => buildRoadmap((lessonsQuery.data ?? []) as RoadmapLesson[]),
+		() => buildRoadmap(lessonsQuery.data ?? []),
 		[lessonsQuery.data]
 	);
 

@@ -37,22 +37,28 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
 			if (event.key === "Escape") {
 				event.preventDefault();
 				onClose();
+				return;
+			}
+
+			if (event.key !== "Tab") {
+				return;
 			}
 
 			// Read the focusable elements on each Tab: content such as search
 			// results can appear after the dialog opens.
 			const focusable = getFocusableElements(dialog);
+			if (focusable.length === 0) {
+				return;
+			}
 			const first = focusable[0];
 			const last = focusable[focusable.length - 1];
 
-			if (event.key === "Tab" && focusable.length > 0) {
-				if (event.shiftKey && document.activeElement === first) {
-					event.preventDefault();
-					last?.focus();
-				} else if (!event.shiftKey && document.activeElement === last) {
-					event.preventDefault();
-					first?.focus();
-				}
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last?.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first?.focus();
 			}
 		}
 
