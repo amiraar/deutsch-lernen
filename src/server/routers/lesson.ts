@@ -172,7 +172,7 @@ export const lessonRouter = router({
 				const result = await ctx.prisma.$transaction(async (tx) => {
 					const user = await tx.user.findUnique({
 						where: { id: ctx.userId },
-						select: { xp: true, streakDays: true, lastStudiedAt: true },
+						select: { streakDays: true, lastStudiedAt: true },
 					});
 
 					if (!user) {
@@ -233,7 +233,9 @@ export const lessonRouter = router({
 					const updatedUser = await tx.user.update({
 						where: { id: ctx.userId },
 						data: {
-							xp: user.xp + xpAwarded,
+							// Atomic add: completions of other lessons can run at the same
+							// time, and writing back a value read earlier would drop theirs.
+							xp: { increment: xpAwarded },
 							streakDays: nextStreak,
 							lastStudiedAt: now,
 						},

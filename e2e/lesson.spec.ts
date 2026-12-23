@@ -159,3 +159,47 @@ test("server grades answers and replays award no extra XP", async ({ page }) => 
 	const [row] = await query<{ xp: number }>('SELECT xp FROM "User" WHERE id = $1', [user.id]);
 	expect(row.xp).toBe(participationOnly * 10);
 });
+
+test("completing several lessons at once keeps every XP award", async ({ page }) => {
+	const user = await createUser();
+	await loginAndWaitForDashboard(page, user.email);
+
+	const lessons = await query<{ id: string }>(
+		`SELECT l.id FROM "Lesson" l
+		 WHERE EXISTS (SELECT 1 FROM "Exercise" e WHERE e."lessonId" = l.id)
+		 ORDER BY l."order" ASC LIMIT 8`
+	);
+	expect(lessons.length).toBe(8);
+
+	const payloads = await Promise.all(
+		lessons.map(async (lesson) => {
+			const exercises = await query<{ id: string; correctAnswer: string }>(
+				'SELECT id, "correctAnswer" FROM "Exercise" WHERE "lessonId" = $1',
+				[lesson.id]
+			);
+			return {
+				lessonId: lesson.id,
+				answers: exercises.map((exercise) => ({
+					exerciseId: exercise.id,
+					answer: exercise.correctAnswer,
+				})),
+			};
+		})
+	);
+
+	// Fired together, so the completions overlap on the server.
+	const responses = await Promise.all(
+		payloads.map((data) => page.request.post("/api/trpc/lesson.completeLesson", { data }))
+	);
+	for (const response of responses) {
+		expect(response.status()).toBe(200);
+	}
+	const awarded = await Promise.all(
+		responses.map(async (response) => (await response.json()).result.data.xpAwarded as number)
+	);
+	const totalAwarded = awarded.reduce((sum, xp) => sum + xp, 0);
+	expect(totalAwarded).toBeGreaterThan(0);
+
+	const [row] = await query<{ xp: number }>('SELECT xp FROM "User" WHERE id = $1', [user.id]);
+	expect(row.xp).toBe(totalAwarded);
+});
